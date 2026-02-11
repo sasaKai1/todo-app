@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="todo-app">
+    <!-- タスク追加フォーム -->
+    <div class="add-todo-section">
+        <h2>新しいタスクを追加</h2>
+        <form id="addTodoForm">
+            <div class="form-group">
+                <label for="todoTitle">タイトル <span class="required">*</span></label>
+                <input type="text" id="todoTitle" name="title" placeholder="タスクのタイトルを入力" required>
+            </div>
+            <div class="form-group">
+                <label for="todoDescription">説明</label>
+                <textarea id="todoDescription" name="description" placeholder="タスクの詳細を入力（任意）" rows="3"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">追加</button>
+        </form>
+    </div>
+
+    <!-- タスク一覧 -->
+    <div class="todo-list-section">
+        <h2>タスク一覧</h2>
+        <div id="todoList" class="todo-list">
+            <p class="loading">読み込み中...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% endblock %}
