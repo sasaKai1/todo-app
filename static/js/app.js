@@ -1,4 +1,7 @@
-// TODOアプリのクライアントサイドロジック
+// TODOアプリのクライアントサイドロジック（GitHub Pages版 - localStorage使用）
+
+// localStorageのキー
+const STORAGE_KEY = 'todos';
 
 // ページ読み込み時に実行
 document.addEventListener('DOMContentLoaded', function() {
@@ -12,21 +15,21 @@ function setupEventListeners() {
     form.addEventListener('submit', handleAddTodo);
 }
 
-// 全てのTODOを読み込み
+// localStorageから全てのTODOを読み込み
 function loadTodos() {
-    fetch('/api/todos')
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                displayTodos(data.todos);
-            } else {
-                showError('TODOの読み込みに失敗しました');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showError('TODOの読み込み中にエラーが発生しました');
-        });
+    const todos = getTodosFromStorage();
+    displayTodos(todos);
+}
+
+// localStorageからTODOを取得
+function getTodosFromStorage() {
+    const todosJson = localStorage.getItem(STORAGE_KEY);
+    return todosJson ? JSON.parse(todosJson) : [];
+}
+
+// localStorageにTODOを保存
+function saveTodosToStorage(todos) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
 }
 
 // TODOを表示
@@ -40,7 +43,10 @@ function displayTodos(todos) {
 
     todoList.innerHTML = '';
 
-    todos.forEach(todo => {
+    // 作成日時の新しい順にソート
+    const sortedTodos = todos.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+    sortedTodos.forEach(todo => {
         const todoItem = createTodoElement(todo);
         todoList.appendChild(todoItem);
     });
@@ -62,12 +68,12 @@ function createTodoElement(todo) {
         <div class="todo-header">
             <div class="todo-title-group">
                 <input type="checkbox" class="todo-checkbox" ${todo.is_completed ? 'checked' : ''}
-                       onchange="toggleTodo(${todo.id})">
+                       onchange="toggleTodo('${todo.id}')">
                 <span class="todo-title">${escapeHtml(todo.title)}</span>
                 ${statusBadge}
             </div>
             <div class="todo-actions">
-                <button class="btn btn-danger" onclick="deleteTodo(${todo.id})">削除</button>
+                <button class="btn btn-danger" onclick="deleteTodo('${todo.id}')">削除</button>
             </div>
         </div>
         ${todo.description ? `<div class="todo-description">${escapeHtml(todo.description)}</div>` : ''}
@@ -89,56 +95,39 @@ function handleAddTodo(event) {
         return;
     }
 
-    const todoData = {
+    // 新しいTODOを作成
+    const newTodo = {
+        id: generateId(),
         title: title,
-        description: description
+        description: description,
+        is_completed: false,
+        created_at: new Date().toISOString()
     };
 
-    fetch('/api/todos', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(todoData)
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            // フォームをクリア
-            document.getElementById('addTodoForm').reset();
-            // TODOリストを再読み込み
-            loadTodos();
-            showSuccess('タスクを追加しました');
-        } else {
-            showError(data.error || 'タスクの追加に失敗しました');
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showError('タスクの追加中にエラーが発生しました');
-    });
+    // localStorageに保存
+    const todos = getTodosFromStorage();
+    todos.push(newTodo);
+    saveTodosToStorage(todos);
+
+    // フォームをクリア
+    document.getElementById('addTodoForm').reset();
+
+    // TODOリストを再読み込み
+    loadTodos();
+    showSuccess('タスクを追加しました');
 }
 
 // TODOの完了状態をトグル
 function toggleTodo(todoId) {
-    fetch(`/api/todos/${todoId}/toggle`, {
-        method: 'PUT'
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            loadTodos();
-            showSuccess('タスクの状態を更新しました');
-        } else {
-            showError(data.error || 'タスクの更新に失敗しました');
-            loadTodos(); // チェックボックスの状態を元に戻すため再読み込み
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showError('タスクの更新中にエラーが発生しました');
+    const todos = getTodosFromStorage();
+    const todo = todos.find(t => t.id === todoId);
+
+    if (todo) {
+        todo.is_completed = !todo.is_completed;
+        saveTodosToStorage(todos);
         loadTodos();
-    });
+        showSuccess('タスクの状態を更新しました');
+    }
 }
 
 // TODOを削除
@@ -147,22 +136,17 @@ function deleteTodo(todoId) {
         return;
     }
 
-    fetch(`/api/todos/${todoId}`, {
-        method: 'DELETE'
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            loadTodos();
-            showSuccess('タスクを削除しました');
-        } else {
-            showError(data.error || 'タスクの削除に失敗しました');
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        showError('タスクの削除中にエラーが発生しました');
-    });
+    const todos = getTodosFromStorage();
+    const filteredTodos = todos.filter(t => t.id !== todoId);
+    saveTodosToStorage(filteredTodos);
+
+    loadTodos();
+    showSuccess('タスクを削除しました');
+}
+
+// ユニークIDを生成
+function generateId() {
+    return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
 // HTMLエスケープ（XSS対策）
@@ -174,7 +158,6 @@ function escapeHtml(text) {
 
 // 成功メッセージを表示
 function showSuccess(message) {
-    // シンプルなアラート（将来的にトーストメッセージに変更可能）
     console.log('Success:', message);
 }
 
